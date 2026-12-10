@@ -1,0 +1,95 @@
+VERSION ""
+
+
+NS_ :
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	CAT_DEF_
+	CAT_
+	FILTER
+	BA_DEF_DEF_
+	EV_DATA_
+	ENVVAR_DATA_
+	SGTYPE_
+	SGTYPE_VAL_
+	BA_DEF_SGTYPE_
+	BA_SGTYPE_
+	SIG_TYPE_REF_
+	VAL_TABLE_
+	SIG_GROUP_
+	SIG_VALTYPE_
+	SIGTYPE_VALTYPE_
+	BO_TX_BU_
+	BA_DEF_REL_
+	BA_REL_
+	BA_DEF_DEF_REL_
+	BU_SG_REL_
+	BU_EV_REL_
+	BU_BO_REL_
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: ESP ECM BCM DUT
+
+
+BO_ 416 ESP_Speed: 8 ESP
+ SG_ VehicleSpeed : 0|16@1+ (0.01,0) [0|250] "km/h" DUT
+ SG_ WheelSpeed_FL : 16|16@1+ (0.01,0) [0|250] "km/h" DUT
+ SG_ WheelSpeed_FR : 32|16@1+ (0.01,0) [0|250] "km/h" DUT
+ SG_ EspAliveCounter : 48|4@1+ (1,0) [0|15] "" DUT
+ SG_ EspCrc : 56|8@1+ (1,0) [0|255] "" DUT
+
+BO_ 688 Engine_Data: 8 ECM
+ SG_ EngineSpeed : 0|16@1+ (0.25,0) [0|8000] "rpm" DUT
+ SG_ CoolantTemp : 16|8@1+ (1,-40) [-40|215] "degC" DUT
+ SG_ ThrottlePosition : 24|8@1+ (0.4,0) [0|100] "%" DUT
+ SG_ EngineAliveCounter : 48|4@1+ (1,0) [0|15] "" DUT
+ SG_ EngineCrc : 56|8@1+ (1,0) [0|255] "" DUT
+
+BO_ 960 Body_Status: 8 BCM
+ SG_ DoorOpen_FL : 0|1@1+ (1,0) [0|1] "" DUT
+ SG_ DoorOpen_FR : 1|1@1+ (1,0) [0|1] "" DUT
+ SG_ HeadlightsOn : 2|1@1+ (1,0) [0|1] "" DUT
+ SG_ OutsideTemp : 8|8@1+ (0.5,-40) [-40|87.5] "degC" DUT
+ SG_ BodyAliveCounter : 48|4@1+ (1,0) [0|15] "" DUT
+ SG_ BodyCrc : 56|8@1+ (1,0) [0|255] "" DUT
+
+BO_ 1280 DUT_Status: 8 DUT
+ SG_ DutState : 0|8@1+ (1,0) [0|255] "" ESP,ECM,BCM
+ SG_ DutFaultFlags : 8|16@1+ (1,0) [0|65535] "" ESP,ECM,BCM
+ SG_ DutAliveCounter : 48|4@1+ (1,0) [0|15] "" ESP,ECM,BCM
+ SG_ DutCrc : 56|8@1+ (1,0) [0|255] "" ESP,ECM,BCM
+
+
+
+CM_ BU_ ESP "Electronic Stability Program - simulated sender";
+CM_ BU_ ECM "Engine Control Module - simulated sender";
+CM_ BU_ BCM "Body Control Module - simulated sender";
+CM_ BU_ DUT "Device Under Test - the ECU being regression-tested by restbench";
+
+CM_ BO_ 416 "Wheel and vehicle speed. 20 ms cyclic. Counter in low nibble of byte 6, CRC in byte 7.";
+CM_ BO_ 688 "Engine speed, coolant and throttle. 20 ms cyclic. Counter in low nibble of byte 6, CRC in byte 7.";
+CM_ BO_ 960 "Body state. 100 ms cyclic. Counter in low nibble of byte 6, CRC in byte 7.";
+CM_ BO_ 1280 "Sent by the device under test. 50 ms cyclic. restbench monitors this as the DUT reaction.";
+
+CM_ SG_ 416 EspAliveCounter "Increments modulo 16 on every transmission. A frozen counter must be detected by the DUT.";
+CM_ SG_ 416 EspCrc "CRC-8 SAE J1850 over bytes 0..6, stored in byte 7.";
+CM_ SG_ 688 EngineAliveCounter "Increments modulo 16 on every transmission.";
+CM_ SG_ 960 BodyAliveCounter "Increments modulo 16 on every transmission.";
+
+
+
+BA_DEF_ BO_  "GenMsgCycleTime" INT 0 10000;
+BA_DEF_DEF_  "GenMsgCycleTime" 0;
+BA_ "GenMsgCycleTime" BO_ 416 20;
+BA_ "GenMsgCycleTime" BO_ 688 20;
+BA_ "GenMsgCycleTime" BO_ 960 100;
+BA_ "GenMsgCycleTime" BO_ 1280 50;
+
+BA_DEF_  "BusType" STRING ;
+BA_DEF_DEF_  "BusType" "CAN";
+BA_ "BusType" "CAN";

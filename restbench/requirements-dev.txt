@@ -1,0 +1,4 @@
+# Optional. restbench runs with zero third-party packages.
+# cantools is used only to cross-check our own DBC parser in tests.
+cantools>=39.0
+pytest>=8.0
