@@ -277,7 +277,7 @@ static void *timeout_thread(void *arg)
              */
             if (m->last_seen_ns == 0) {
                 if (now > startup_grace_ns)
-                    raise_dtc(m, DTC_F_TIMEOUT, "never seen");
+                    raise_dtc(m, DTC_F_TIMEOUT, "no frame, timeout");
                 continue;
             }
 
