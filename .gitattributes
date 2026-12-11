@@ -1,0 +1,31 @@
+# Force LF line endings everywhere except Windows batch files.
+#
+# Why this matters: this repo is developed on Windows and built on Ubuntu/QNX.
+# Git's default autocrlf on Windows rewrites text files to CRLF on checkout,
+# which breaks anything the shell or make reads:
+#
+#   - Makefile        -> "missing separator" errors from make
+#   - *.sh            -> "bad interpreter" or stray \r in arguments
+#   - *.py, *.c, *.h  -> usually tolerated, but unnecessary noise in diffs
+#   - *.dbc           -> DBC parsers can reject \r
+#
+# So: LF for everything that a POSIX tool reads, CRLF only for .bat/.cmd.
+
+* text=auto eol=lf
+
+*.c      text eol=lf
+*.h      text eol=lf
+*.py     text eol=lf
+*.sh     text eol=lf
+*.dbc    text eol=lf
+*.md     text eol=lf
+*.txt    text eol=lf
+Makefile text eol=lf
+
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+
+# Never touch binary files
+*.png    binary
+*.jpg    binary
+*.zip    binary
