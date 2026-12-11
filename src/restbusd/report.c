@@ -54,7 +54,19 @@ void rb_report_print(void)
     char     line[256];
 
     printf("\n");
-    printf("restbench — QNX target run\n");
+    /*
+     * State the platform truthfully, derived from what the kernel granted.
+     *
+     * The first version of this header said "restbench — QNX target run" and the
+     * footnote said "this ran on a QEMU guest" unconditionally. On a Linux host
+     * that is simply false, and it is exactly the kind of claim the competition
+     * rules exist to catch. The header is now a fact about the run, not a label
+     * someone typed.
+     */
+    {
+        int sporadic = (rb_state.policies_seen & (1ul << SCHED_SPORADIC)) != 0;
+        printf("restbench — %s run\n", sporadic ? "QNX target" : "host reference");
+    }
     printf("-------------------------------------------------------------------------\n");
     printf("%-14s %-8s %-8s %-9s %-7s %-7s %s\n",
            "MESSAGE", "ID", "CYCLE", "EXPECTED", "SENT", "MISSING", "VERDICT");
@@ -154,8 +166,10 @@ void rb_report_print(void)
 
     printf("\n");
     printf("NOTE  functional result only. No timing figures are claimed:\n");
-    printf("      this ran on a QEMU guest, where latency numbers would be\n");
-    printf("      meaningless. See docs/EVIDENCE.md.\n");
+    printf("      %s. See docs/EVIDENCE.md.\n",
+           (rb_state.policies_seen & (1ul << SCHED_SPORADIC))
+               ? "on a virtualised guest, latency numbers would be meaningless"
+               : "host build on SCHED_RR, not a real-time claim");
     printf("OVERALL                              %s\n\n", overall ? "PASS" : "FAIL");
 }
 
