@@ -83,33 +83,89 @@ qcc -Vgcc_ntox86_64 --version
 
 ---
 
-## 3 · QEMU target
+## 3 · Create the target virtual machine
 
-Boot the QNX 8.0 x86_64 quickstart image. One way is the QSTI flow from the QNX
-codelab; the practical requirement is simply a running QNX 8.0 guest you can
-copy files to and run commands in.
+**Read this before downloading an image.** The prebuilt
+`com.qnx.qnx800.quickstart.qemu` package is **Ubuntu-only** and will not help on a
+Windows host. The supported combinations for QNX's own image generator are:
 
-Get your binaries onto the guest with either:
+| Image type | Host OS | Guest architecture |
+|---|---|---|
+| `--type=vmware` | Windows | x86-64 |
+| `--type=vbox` | Windows | x86-64 |
+| `--type=qemu` | Ubuntu | x86-64, AArch64 |
 
-```sh
-# from the host, if you have an ssh/scp path into the guest
-scp build/restbusd target:/tmp/
+So on **Windows**, use VirtualBox or VMware — not QEMU. On **Linux/WSL Ubuntu**,
+`--type=qemu` is the right choice.
+
+Windows with VirtualBox (free, most reliable):
+
+```bat
+REM in a cmd window, with the SDP environment loaded
+C:\Users\%USERNAME%\qnx800\qnxsdp-env.bat
+
+mkdir %USERPROFILE%\qnx-vm
+cd %USERPROFILE%\qnx-vm
+mkqnximage --type=vbox
+mkqnximage --run
 ```
 
-or rebuild inside the guest after copying the source tree across.
+Then, from a second cmd window in the same folder:
+
+```bat
+mkqnximage --getip
+```
+
+Linux / WSL Ubuntu with QEMU:
+
+```sh
+source ~/qnx800/qnxsdp-env.sh
+mkdir -p ~/qnx-target && cd ~/qnx-target
+~/qnx800/host/common/mkqnximage/qemu/check-net
+mkqnximage --type=qemu --arch=x86_64
+mkqnximage --run
+mkqnximage --getip
+```
+
+Either way the image ships users whose passwords match their usernames
+(`root`/`root`, `qnxuser`/`qnxuser`). You cross-compile on the host and `scp` the
+binaries to the target — you do not need a compiler inside the guest.
 
 ---
 
 ## 4 · Target build
 
-On the guest, in the repo root:
+Cross-compile **on the host**, not inside the guest.
+
+### Linux / WSL
 
 ```sh
 source ~/qnx800/qnxsdp-env.sh
 make target
 ```
 
-This produces `build/restbusd_target` and `build/dut_target`.
+### Windows (cmd, after `qnxsdp-env.bat`)
+
+`make` may not be available, so compile directly. Both commands are the same as
+what the Makefile does for `make target`:
+
+```bat
+qcc -Vgcc_ntox86_64 -std=c11 -O2 -o restbusd ^
+  src\restbusd\main.c src\restbusd\sched.c src\restbusd\report.c ^
+  src\restbusd\state.c src\restbusd\protection.c ^
+  src\restbusd\can_virtual.c src\restbusd\can_libcan.c -lsocket
+
+qcc -Vgcc_ntox86_64 -std=c11 -O2 -o dut ^
+  src\dut\dut.c src\restbusd\protection.c src\restbusd\can_virtual.c -lsocket
+```
+
+If the linker complains about `shm_open`, add `-lrt` to both lines.
+
+### Deploy
+
+```sh
+scp restbusd dut root@<target-ip>:/tmp/
+```
 
 Note the QNX porting details this code already handles, and which account for
 most "it links on Linux but not on QNX" failures:
@@ -124,10 +180,13 @@ most "it links on Linux but not on QNX" failures:
 
 ## 5 · Run on the target
 
+On the target (via the `mkqnximage --run` console, or `ssh root@<target-ip>`):
+
 ```sh
-./build/dut_target --duration 3000 &
+cd /tmp
+./dut --duration 3000 &
 sleep 1
-./build/restbusd_target --duration 3000
+./restbusd --duration 3000
 ```
 
 What to check in the output:
@@ -143,10 +202,10 @@ That output is the submission evidence. Capture it verbatim.
 ### Fault scenarios
 
 ```sh
-./build/restbusd_target --duration 3000 --fault silence:1A0:1200
-./build/restbusd_target --duration 3000 --fault badcrc:2B0:1200
-./build/restbusd_target --duration 3000 --fault frozen:1A0:1200
-./build/restbusd_target --duration 3000 --fault implausible:1A0:1200
+./restbusd --duration 3000 --fault silence:1A0:1200
+./restbusd --duration 3000 --fault badcrc:2B0:1200
+./restbusd --duration 3000 --fault frozen:1A0:1200
+./restbusd --duration 3000 --fault implausible:1A0:1200
 ```
 
 Or run the whole matrix:
@@ -154,6 +213,9 @@ Or run the whole matrix:
 ```sh
 sh scripts/fault_matrix.sh
 ```
+
+On Windows there is no `sh`; run the four commands above by hand and compare the
+DUT summary each time.
 
 ---
 
@@ -164,7 +226,7 @@ is the mode that demonstrates it is a resource manager rather than a timed
 program:
 
 ```sh
-./build/restbusd_target &
+./restbusd &
 cat /dev/restbus/report
 ```
 

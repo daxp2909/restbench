@@ -36,7 +36,7 @@ DUT_MAIN := src/dut/dut.c
 
 # ------------------------------------------------------------------ host targets
 
-.PHONY: all host target clean test dbc fault-matrix evidence help
+.PHONY: all host target clean test test-all test-integration dbc fault-matrix evidence help
 
 all: help
 
@@ -45,6 +45,8 @@ help:
 	@echo "  make host          build restbusd + dut + tests for this workstation"
 	@echo "  make test          run the C protection tests"
 	@echo "  make test-py       run the Python reference tests"
+	@echo "  make test-integration  run the fault matrix as a pass/fail test"
+	@echo "  make test-all      run every test suite"
 	@echo "  make fault-matrix  run all five fault scenarios and print evidence"
 	@echo "  make target        build for QNX 8.0 (run this on the QEMU guest)"
 	@echo "  make dbc           regenerate src/restbusd/frames.h from the DBC"
@@ -73,6 +75,13 @@ test: $(BUILD)/host_test
 test-py:
 	@echo "== Python reference tests =="
 	@python3 host/restctl.py selftest
+
+test-integration: host
+	@python3 tests/test_integration.py
+
+test-all: test test-py test-integration
+	@echo ""
+	@echo "all suites passed"
 
 fault-matrix: host
 	@sh scripts/fault_matrix.sh

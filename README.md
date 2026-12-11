@@ -18,6 +18,12 @@ python3 host/restctl.py sim --seconds 10    # run the cyclic senders
 python3 host/restctl.py selftest            # 17 tests
 ```
 
+Full test suite (needs a C compiler):
+
+```bash
+make host && make test-all    # 17 C tests + 17 Python tests + 5 fault scenarios
+```
+
 No third-party packages needed. If `cantools` happens to be installed, the DBC reader cross-checks its own parse against it and refuses to continue on any disagreement.
 
 Example output:
@@ -36,8 +42,10 @@ OVERALL  PASS
 
 ### The claim, in one table
 
-Every row is produced by `make fault-matrix`. Inject a fault, and the DUT raises
-exactly the matching diagnostic trouble code — and nothing else.
+Every row is produced by `make fault-matrix`, and **asserted** by
+`make test-integration` — a printed table is not a test, so the mapping is
+verified rather than displayed. Inject a fault, and the DUT raises exactly the
+matching diagnostic trouble code — and nothing else.
 
 ```
 SCENARIO       FAULT                        BENCH      DUT DTCs LATCHED
@@ -104,6 +112,7 @@ src/restbusd/report.c            the PASS/FAIL report
 src/restbusd/host_test.c         proves the C matches the Python reference
 src/dut/dut.c                    the ECU under test: raises DTCs on injected faults
 
+tests/test_integration.py        asserts the fault-to-DTC mapping (not just prints it)
 scripts/fault_matrix.sh          runs all five scenarios and prints the table
 docs/BUILD.md                    host build, QNX build, QEMU target
 docs/EVIDENCE.md                 what is claimed and what is explicitly not
@@ -136,8 +145,10 @@ MIT. See [LICENSE](LICENSE).
 ## Status and scope
 
 **Working today, on the host:** DBC → rate classes → protected frames → fault
-injection → DUT supervision → PASS/FAIL evidence, with 17 C tests and 17 Python
-tests proving the two implementations of the protection rules agree bit-for-bit.
+injection → DUT supervision → verified evidence. Three test suites: 17 C tests and
+17 Python tests proving the two implementations of the protection rules agree
+bit-for-bit, plus 5 integration scenarios asserting that each injected fault
+produces exactly one diagnostic code on exactly one message.
 
 **Pending:** the QNX target build. The scheduling code compiles and runs
 off-target on `SCHED_RR`; on QNX 8.0 it requests `SCHED_SPORADIC` and the report
