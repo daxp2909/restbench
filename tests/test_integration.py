@@ -28,14 +28,19 @@ import time
 from pathlib import Path
 
 # Expected outcome per scenario.
-#   (label, fault argument, {message: expected DTC description})
+#   (label, fault argument, {message: expected DTC}, run duration in ms)
 # An empty dict means "no diagnostics at all".
+#
+# The silence case needs a longer run on purpose: the DUT allows a startup grace
+# period (DUT_STARTUP_GRACE_MS) before declaring a sender dead, so a silence
+# fault shorter than that would be masked. Every other fault is visible while
+# traffic is flowing and needs no extra time.
 SCENARIOS = [
-    ("baseline",    None,                          {}),
-    ("silence",     "silence:1A0:1200",            {"ESP_Speed":   "0x0101 TIMEOUT"}),
-    ("bad crc",     "badcrc:2B0:1200",             {"Engine_Data": "0x0102 CRC"}),
-    ("frozen ctr",  "frozen:1A0:1200",             {"ESP_Speed":   "0x0103 COUNTER"}),
-    ("implausible", "implausible:1A0:1200",        {"ESP_Speed":   "0x0104 RANGE"}),
+    ("baseline",    None,                     {},                              3000),
+    ("silence",     "silence:1A0:3000",       {"ESP_Speed":   "0x0101 TIMEOUT"}, 4500),
+    ("bad crc",     "badcrc:2B0:1200",        {"Engine_Data": "0x0102 CRC"},    3000),
+    ("frozen ctr",  "frozen:1A0:1200",        {"ESP_Speed":   "0x0103 COUNTER"}, 3000),
+    ("implausible", "implausible:1A0:1200",   {"ESP_Speed":   "0x0104 RANGE"},  3000),
 ]
 
 # Matches a supervision summary row:
@@ -43,7 +48,7 @@ SCENARIOS = [
 ROW = re.compile(r"^\s{2}(\w+)\s+0x([0-9A-F]{3})\s+(\d+)\s+(\d+)\s+(.*)$")
 DTC = re.compile(r"(0x[0-9A-F]{4})\s+([A-Z]+)")
 
-DUT_STARTUP_GRACE_MS = 1000     # must match DUT_STARTUP_GRACE_MS in src/dut/dut.c
+DUT_STARTUP_GRACE_MS = 2000     # must match DUT_STARTUP_GRACE_MS in src/dut/dut.c
 
 
 def parse_summary(output: str) -> dict[str, str]:
@@ -119,8 +124,11 @@ def main() -> int:
 
     failures = 0
 
-    for label, fault, expected in SCENARIOS:
-        actual, raw = run_scenario(label, fault, bin_dir, args.duration)
+    for label, fault, expected, scenario_ms in SCENARIOS:
+        # --duration on the command line overrides every scenario uniformly,
+        # which is useful for a quick smoke run but not for the real check.
+        duration = args.duration if args.duration != 3000 else scenario_ms
+        actual, raw = run_scenario(label, fault, bin_dir, duration)
 
         problems = []
 

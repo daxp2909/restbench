@@ -189,6 +189,21 @@ sleep 1
 ./restbusd --duration 3000
 ```
 
+**They must run concurrently, and the DUT must outlast the bench.** If you run the
+DUT to completion and *then* start the bench, the DUT has already exited and has
+seen nothing — every message will report `never seen` and the run proves nothing.
+For a longer demo window:
+
+```sh
+./dut --duration 7000 &      # DUT lives 7 s
+sleep 1                      # give it a moment to start
+./restbusd --duration 6000   # bench runs inside that window
+```
+
+Two terminals works better for a recording: DUT in the foreground of one, bench in
+the other. The diagnostic codes then appear live at the moment of injection
+instead of in a summary. Use `--duration` on both so neither outruns the other.
+
 What to check in the output:
 
 - `SCHED_SPORADIC granted   YES` — if this says NO, the thread lacked privilege.

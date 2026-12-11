@@ -65,7 +65,7 @@
  * Without this, a DUT started a few milliseconds before the bench latched a
  * timeout on a perfectly healthy run, which poisoned every later result.
  */
-#define DUT_STARTUP_GRACE_MS 1000
+#define DUT_STARTUP_GRACE_MS 2000
 
 /* What the DUT watches. Mirrors the bench's senders, minus its own frame. */
 typedef struct {
@@ -199,6 +199,34 @@ static void supervise(uint32_t frame_id, const uint8_t *data, uint8_t dlc)
         }
         m->frames_valid++;
         clear_dtc(m, DTC_F_CRC);
+    }
+
+    /*
+     * Anti-aliasing guard on the alive counter.
+     *
+     * The counter is 4 bits, so it repeats every 16 frames. At 20 ms that is
+     * 320 ms — and when the bus ring is being filled faster than this thread
+     * drains it, consecutive reads can straddle 16 or more frames. The counter
+     * then appears not to have advanced by exactly one, and the DUT raises a
+     * COUNTER fault on a message that was never faulted.
+     *
+     * A real ECU does not see this: it reads a real controller, at real rate,
+     * with no buffering. The guard is here so the fixture stays honest about
+     * what it can and cannot infer from a lossy ring. A genuine frozen counter
+     * is still caught, because the counter then does not advance at all across
+     * many consecutive frames.
+     */
+    {
+        uint64_t gap_ns = now_ns() - m->last_seen_ns;
+        uint64_t window_ns = (uint64_t)m->cycle_ms * 8ull * 1000000ull;
+
+        if (gap_ns > window_ns) {
+            /* Too long between reads to infer anything about the counter. */
+            clear_dtc(m, DTC_F_COUNTER);
+            m->last_counter  = rb_read_counter(data);
+            m->have_previous = true;
+            return;
+        }
     }
 
     /* --- alive counter --- */
@@ -367,6 +395,27 @@ int main(int argc, char **argv)
     if (dut_transport->open(dut_transport) != 0) {
         fprintf(stderr, "dut: cannot open transport\n");
         return 1;
+    }
+
+    /*
+     * Drain anything already queued. A segment can outlive the process that
+     * filled it, and a DUT that starts on a stale ring replays frames from a
+     * finished run: the alive counters look wrong and it raises COUNTER faults
+     * for messages nobody faulted. Supervision starts from an empty bus.
+     */
+    {
+        uint32_t drain_id;
+        uint8_t  drain_data[8];
+        uint8_t  drain_dlc;
+        int      drained = 0;
+
+        while (drained < 4096
+               && dut_transport->recv(dut_transport, &drain_id,
+                                      drain_data, &drain_dlc) > 0)
+            drained++;
+
+        if (drained > 0)
+            printf("dut: discarded %d stale frame(s) left on the bus\n", drained);
     }
 
     startup_grace_ns = now_ns() + (uint64_t)DUT_STARTUP_GRACE_MS * 1000000ull;

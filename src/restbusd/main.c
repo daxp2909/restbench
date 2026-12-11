@@ -295,6 +295,12 @@ int main(int argc, char **argv)
 
         if (report != NULL && rb_report_write(report) != 0)
             fprintf(stderr, "restbusd: cannot write %s\n", report);
+
+        /* Remove the bus segment. Without this the ring stays populated, and
+         * the next DUT to start replays stale frames from a run that already
+         * finished -- which looks exactly like a counter fault and made a
+         * clean demo produce bogus diagnostic codes. */
+        rb_transport_virtual_reset();
         return 0;
     }
 
